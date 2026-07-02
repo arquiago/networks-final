@@ -174,15 +174,12 @@ class MessageRouter:
         dst = f"#{namespace}" if namespace else "*"
         msg_bytes = protocol.build_pub(self.my_peer_id, dst, payload)
         
-        targets = []
-        if namespace:
-            targets = [p for p in self.peer_table.get_connected_peers() if p.namespace == namespace]
-        else:
-            targets = self.peer_table.get_connected_peers()
-            
-        for peer in targets:
-            conn = self.active_conns.get(peer.peer_id)
-            if conn:
+        for peer_id, conn in self.active_conns.items():
+            if namespace:
+                parts = peer_id.split('@')
+                if len(parts) == 2 and parts[1] == namespace:
+                    await conn.send_raw(msg_bytes)
+            else:
                 await conn.send_raw(msg_bytes)
 
     async def _check_ack_timeout(self, msg_id: str, peer_id: str):

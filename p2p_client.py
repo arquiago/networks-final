@@ -109,6 +109,11 @@ class P2PClient:
                 pdata['ip'], pdata['port'], pdata['name'], pdata['namespace']
             )
 
+            # If already connected via inbound connection, link state
+            if pid in self.router.active_conns:
+                p.update_state(PeerState.CONNECTED)
+                p.writer = self.router.active_conns[pid].writer
+
             # Try to connect if disconnected and backoff allows, or if stale
             if p.state in (PeerState.DISCONNECTED, PeerState.STALE) and p.can_reconnect():
                 if p.reconnect_attempts < self.config.max_reconnect_attempts:
