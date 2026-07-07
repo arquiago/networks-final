@@ -104,3 +104,149 @@ def build_bye_ok(src: str, dst: str) -> bytes:
         "src": src,
         "dst": dst
     })
+
+import re
+from typing import Tuple, Any
+
+ISO_TIMESTAMP_REGEX = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+
+def is_valid_peer_id(peer_id: Any) -> bool:
+    if not isinstance(peer_id, str):
+        return False
+    parts = peer_id.split('@')
+    return len(parts) == 2 and all(len(p) > 0 for p in parts)
+
+def validate_message(msg: Any) -> Tuple[bool, str]:
+    if not isinstance(msg, dict):
+        return False, "Message is not a JSON object/dictionary"
+    
+    m_type = msg.get("type")
+    if not isinstance(m_type, str):
+        return False, "Missing or invalid 'type' field"
+    
+    # Common validation helpers
+    def check_str(field_name: str, required: bool = True) -> Tuple[bool, str]:
+        val = msg.get(field_name)
+        if val is None:
+            if required:
+                return False, f"Missing required field '{field_name}'"
+            return True, ""
+        if not isinstance(val, str):
+            return False, f"Field '{field_name}' must be a string"
+        if required and not val:
+            return False, f"Field '{field_name}' cannot be empty"
+        return True, ""
+
+    def check_bool(field_name: str, required: bool = True) -> Tuple[bool, str]:
+        val = msg.get(field_name)
+        if val is None:
+            if required:
+                return False, f"Missing required field '{field_name}'"
+            return True, ""
+        if not isinstance(val, bool):
+            return False, f"Field '{field_name}' must be a boolean"
+        return True, ""
+
+    def check_peer_id(field_name: str, required: bool = True) -> Tuple[bool, str]:
+        val = msg.get(field_name)
+        if val is None:
+            if required:
+                return False, f"Missing required field '{field_name}'"
+            return True, ""
+        if not is_valid_peer_id(val):
+            return False, f"Field '{field_name}' must be a valid peer ID (format: name@namespace)"
+        return True, ""
+
+    def check_timestamp(field_name: str, required: bool = True) -> Tuple[bool, str]:
+        val = msg.get(field_name)
+        if val is None:
+            if required:
+                return False, f"Missing required field '{field_name}'"
+            return True, ""
+        if not isinstance(val, str) or not ISO_TIMESTAMP_REGEX.match(val):
+            return False, f"Field '{field_name}' must be a valid ISO-8601 UTC timestamp (YYYY-MM-DDTHH:MM:SSZ)"
+        return True, ""
+
+    if m_type == "HELLO" or m_type == "HELLO_OK":
+        ok, err = check_peer_id("peer_id")
+        if not ok: return False, err
+        ok, err = check_str("version")
+        if not ok: return False, err
+        
+        if "features" in msg:
+            features = msg["features"]
+            if not isinstance(features, list):
+                return False, "Field 'features' must be a list"
+            for f in features:
+                if not isinstance(f, str):
+                    return False, "All elements in 'features' must be strings"
+        return True, ""
+
+    elif m_type == "PING" or m_type == "PONG":
+        ok, err = check_str("msg_id")
+        if not ok: return False, err
+        ok, err = check_timestamp("timestamp")
+        if not ok: return False, err
+        return True, ""
+
+    elif m_type == "SEND":
+        ok, err = check_str("msg_id")
+        if not ok: return False, err
+        ok, err = check_peer_id("src")
+        if not ok: return False, err
+        ok, err = check_peer_id("dst")
+        if not ok: return False, err
+        ok, err = check_str("payload")
+        if not ok: return False, err
+        ok, err = check_bool("require_ack", required=False)
+        if not ok: return False, err
+        return True, ""
+
+    elif m_type == "ACK":
+        ok, err = check_str("msg_id")
+        if not ok: return False, err
+        ok, err = check_timestamp("timestamp")
+        if not ok: return False, err
+        return True, ""
+
+    elif m_type == "PUB":
+        ok, err = check_str("msg_id")
+        if not ok: return False, err
+        ok, err = check_peer_id("src")
+        if not ok: return False, err
+        ok, err = check_str("payload")
+        if not ok: return False, err
+        
+        dst = msg.get("dst")
+        if not isinstance(dst, str):
+            return False, "Field 'dst' must be a string"
+        if dst != "*" and not (dst.startswith("#") and len(dst) > 1):
+            return False, "Field 'dst' must be '*' or a non-empty '#namespace'"
+        
+        ok, err = check_bool("require_ack", required=False)
+        if not ok: return False, err
+        return True, ""
+
+    elif m_type == "BYE":
+        ok, err = check_str("msg_id")
+        if not ok: return False, err
+        ok, err = check_peer_id("src")
+        if not ok: return False, err
+        ok, err = check_peer_id("dst")
+        if not ok: return False, err
+        ok, err = check_str("reason", required=False)
+        if not ok: return False, err
+        return True, ""
+
+    elif m_type == "BYE_OK":
+        ok, err = check_str("msg_id")
+        if not ok: return False, err
+        ok, err = check_peer_id("src")
+        if not ok: return False, err
+        ok, err = check_peer_id("dst")
+        if not ok: return False, err
+        return True, ""
+
+    else:
+        return False, f"Unknown message type '{m_type}'"
+

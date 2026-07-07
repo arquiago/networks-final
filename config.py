@@ -14,6 +14,7 @@ DEFAULT_CONFIG = {
     "listen_port": None,     # Generated once in load_config if missing
     "max_reconnect_attempts": 5,
     "ping_interval": 30,
+    "discover_interval": 60,
     "log_level": "INFO"
 }
 
@@ -26,6 +27,7 @@ class Config:
         self.listen_port = data.get("listen_port") or random.randint(10000, 60000)
         self.max_reconnect_attempts = data.get("max_reconnect_attempts", DEFAULT_CONFIG["max_reconnect_attempts"])
         self.ping_interval = data.get("ping_interval", DEFAULT_CONFIG["ping_interval"])
+        self.discover_interval = data.get("discover_interval", DEFAULT_CONFIG["discover_interval"])
         self.log_level = data.get("log_level", DEFAULT_CONFIG["log_level"])
         self.log_file = data.get("log_file", None)  # Optional: path to detailed log file
 
@@ -43,6 +45,7 @@ class Config:
             "listen_port": self.listen_port,
             "max_reconnect_attempts": self.max_reconnect_attempts,
             "ping_interval": self.ping_interval,
+            "discover_interval": self.discover_interval,
             "log_level": self.log_level
         }
 

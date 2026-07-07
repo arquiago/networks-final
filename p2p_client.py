@@ -69,8 +69,8 @@ class P2PClient:
         ka_task = asyncio.create_task(keep_alive_loop(self.router, self.config.ping_interval))
         self.background_tasks.append(ka_task)
 
-        # 5. Start periodic discover & reconnect loop (e.g. every 60 seconds)
-        recon_task = asyncio.create_task(self._periodic_reconnect(60))
+        # 5. Start periodic discover & reconnect loop
+        recon_task = asyncio.create_task(self._periodic_reconnect(self.config.discover_interval))
         self.background_tasks.append(recon_task)
 
         # 6. Start periodic re-registration to prevent TTL expiry

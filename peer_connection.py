@@ -48,6 +48,12 @@ class PeerConnection:
                 
                 msg = protocol.parse_message(line)
                 if not msg:
+                    logger.warning(f"Failed to parse JSON message from {self.peer_id or 'unknown peer'}")
+                    continue
+                
+                is_valid, err_msg = protocol.validate_message(msg)
+                if not is_valid:
+                    logger.warning(f"Invalid message from {self.peer_id or 'unknown peer'}: {err_msg}. Discarding.")
                     continue
                 
                 await self.router.handle_message(self, msg)
